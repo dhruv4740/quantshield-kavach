@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from kavach.console.account import TestnetAccount
+from kavach.delta.errors import DeltaServerError
 from kavach.state.cache import StateCache
 
 
@@ -71,6 +72,19 @@ async def test_open_orders_carry_only_what_the_console_shows():
     assert view["fills"][0]["ts"] == 1797502235.0  # Delta's ISO time, as epoch seconds
 
 
+async def test_retries_a_transient_wallet_failure_once():
+    class FlakyRest(FakeRest):
+        async def get_wallet_balances(self):
+            if self.calls == 0:
+                self.calls += 1
+                raise DeltaServerError("HTTP 503")
+            return await super().get_wallet_balances()
+
+    rest = FlakyRest()
+    view = await TestnetAccount(rest, StateCache()).read(85.0)
+    assert rest.calls == 2 and view["available"] and view["available_usd"] == 900.0
+
+
 async def test_a_failed_read_is_shown_not_raised():
     rest = FakeRest()
     rest.fail = True
@@ -83,11 +97,14 @@ async def test_a_refused_read_names_delta_s_own_code():
 
     class Refused(FakeRest):
         async def get_wallet_balances(self):
+            self.calls += 1
             raise DeltaIPNotWhitelisted(
                 "GET /v2/wallet/balances failed: HTTP 401", code="ip_not_whitelisted_for_api_key"
             )
 
-    view = await TestnetAccount(Refused(), StateCache(), clock=Clock()).read(85.0)
+    rest = Refused()
+    view = await TestnetAccount(rest, StateCache(), clock=Clock()).read(85.0)
+    assert rest.calls == 1
     assert view["available"] is False and view["error_code"] == "ip_not_whitelisted_for_api_key"
 
 

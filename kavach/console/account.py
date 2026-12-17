@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime
 from typing import Any
 
+from kavach.delta.errors import DeltaNetworkError, DeltaServerError, DeltaTimeout
 from kavach.delta.models import Position
 from kavach.delta.rest import DeltaRest
 from kavach.state.cache import StateCache
@@ -105,9 +106,20 @@ class TestnetAccount:
 
     async def _fetch(self, inr_per_usd: float) -> dict[str, Any]:
         rest = self._rest
+
+        async def read_with_retry(get: Callable[[], Awaitable[Any]]) -> Any:
+            try:
+                return await get()
+            except (DeltaServerError, DeltaTimeout, DeltaNetworkError):
+                await asyncio.sleep(0.5)
+                return await get()
+
         try:
             balances, positions, orders, fills = await asyncio.gather(
-                rest.get_wallet_balances(), rest.get_margined_positions(), rest.get_open_orders(), rest.get_fills()
+                read_with_retry(rest.get_wallet_balances),
+                read_with_retry(rest.get_margined_positions),
+                read_with_retry(rest.get_open_orders),
+                read_with_retry(rest.get_fills),
             )
         except Exception as exc:  # shown on the console; the gate is not affected
             code = getattr(exc, "code", None)  # Delta's own code, such as ip_not_whitelisted_for_api_key
