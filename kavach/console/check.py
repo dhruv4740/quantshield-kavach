@@ -588,7 +588,17 @@ def report(
         },
         "watch": None
         if not watch
-        else {"p_value": watch.get("p_value"), "alpha": watch.get("alpha"), "ts": watch.get("ts")},
+        else {
+            "p_value": watch.get("p_value"),
+            "alpha": watch.get("alpha"),
+            "ts": watch.get("ts"),
+            "model": watch.get("forecaster"),
+            "threshold": watch.get("threshold"),
+            "alarm": watch.get("alarm"),
+            "calibrating": watch.get("calibrating"),
+            "top_feature": watch.get("top_feature"),
+            "top": (watch.get("features") or {}).get(watch.get("top_feature") or ""),
+        },
         "what_if": dict(what_if) if what_if else None,
         "latency_us": decision.cedar_us,
     }

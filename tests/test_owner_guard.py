@@ -123,7 +123,7 @@ async def test_a_public_server_locks_owner_actions_and_lets_visitors_try_everyth
             assert (await client.post("/kavach/console/reset", json={}, headers=ADMIN)).status_code == 403
             reset = await client.post("/kavach/console/reset", json={"code": pyotp.TOTP(SECRET).now()}, headers=OWNER)
             body = reset.json()
-            assert reset.status_code == 200 and body["desk_stopped"] is True and body["drift_reset"] is True
+            assert reset.status_code == 200 and body["desk_stopped"] is True and body["drift_reset"] is False
             assert "fleet" in body["keys_back_to_normal"] and body["orders_cancelled"] is True
             ladder = (await client.get("/kavach/ladder", headers=ADMIN)).json()
             assert all(info["mode"] == "NORMAL" for info in ladder["modes"].values())

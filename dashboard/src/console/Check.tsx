@@ -67,6 +67,7 @@ export function Check() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<any>(null);
+  const [resultFor, setResultFor] = useState("");
   const seq = useRef(0);
   const quote = quotes.find((q) => q.symbol === order.product_symbol);
 
@@ -107,6 +108,7 @@ export function Check() {
       setBusy(false);
       if (r.status === 200) {
         setResult(r.data);
+        setResultFor(JSON.stringify(body));
         setError(null);
       } else setError(r.data?.error?.message ?? r.data?.error?.code ?? `HTTP ${r.status}`);
     }, 320);
@@ -142,6 +144,10 @@ export function Check() {
   ];
 
   const verdict = result ? VERDICTS[result.verdict] : null;
+  // a verdict counts only for the exact inputs it was computed on; anything else is out of date and cannot be acted on
+  const stale = !!result && (busy || !!error || JSON.stringify(body) !== resultFor);
+  const blocked = stale || !!result?.what_if;
+  const top = result?.watch?.top;
   const contracts = (options?.contracts ?? []).filter((c: any) => c.expiry === expiry);
 
   return (
@@ -343,18 +349,32 @@ export function Check() {
                       day P&amp;L {rupees(result.position.day_pnl_inr, true)} · cap {rupees(result.position.day_loss_cap_inr)}
                     </div>
                     {result.watch?.p_value !== undefined && result.watch?.p_value !== null ? (
-                      <div className="faint">
-                        drift model{status?.drift?.model ? ` (${status.drift.model})` : ""}: p = {Number(result.watch.p_value).toFixed(3)}{" "}
-                        {result.watch.p_value < result.watch.alpha ? "(unusual)" : "(normal)"}
-                      </div>
+                      <>
+                        <div className="faint">
+                          drift model{status?.drift?.model ? ` (${status.drift.model})` : ""}: p = {Number(result.watch.p_value).toFixed(3)} vs threshold {Number(result.watch.threshold ?? result.watch.alpha).toPrecision(2)}{" "}
+                          {(result.watch.alarm ?? result.watch.p_value < result.watch.alpha) ? "(unusual)" : "(normal)"}
+                        </div>
+                        {top ? (
+                          <div className="faint">
+                            most unusual: {result.watch.top_feature} {top.value} (forecast {top.p10} – {top.p90})
+                          </div>
+                        ) : null}
+                      </>
+                    ) : result.watch?.calibrating ? (
+                      <div className="faint">drift model: still calibrating on this key's first readings</div>
                     ) : null}
                   </div>
                 </div>
               </Step>
 
-              <Step n={4} title="The decision, and why">
+              <Step n={4} title="The decision, and why" right={<span className="faint text-xs">{result.what_if ? "What-if only" : "Preview only"} · not counted in Activity</span>}>
+                {stale ? (
+                  <div className="result mb-3 text-[0.84rem]" data-tone="warning">
+                    {error ? "The last check failed: this decision is out of date." : "Out of date: the inputs changed, rechecking…"}
+                  </div>
+                ) : null}
                 {verdict ? (
-                  <div className="result mb-3 flex items-start gap-3" data-tone={verdict.tone}>
+                  <div className={`result mb-3 flex items-start gap-3 ${stale ? "opacity-50" : ""}`} data-tone={verdict.tone}>
                     <Icon name={verdict.icon} size={22} />
                     <div>
                       <div className="text-lg font-extrabold">{verdict.title}</div>
@@ -401,7 +421,7 @@ export function Check() {
                   <div className="rounded-xl border border-[var(--line)] bg-[rgba(11,18,34,0.6)] p-3">
                     <div className="eyebrow mb-1">This order</div>
                     <p className="muted mb-2 text-[0.82rem]">{result.decision === "allow" ? "It passes: send it through KAVACH." : result.decision === "hold" ? "It waits for the owner's 2FA in Alerts & approvals." : "Refused: a bot sending it gets HTTP 403 with these reasons."}</p>
-                    <button className="btn btn-primary btn-sm w-full justify-center" disabled={!isKey || result.decision === "deny"} onClick={() => void send(body, "Your order")}>
+                    <button className="btn btn-primary btn-sm w-full justify-center" disabled={!isKey || blocked || result.decision === "deny"} onClick={() => void send(body, "Your order")}>
                       <Icon name="arrowRight" size={13} /> Send
                     </button>
                   </div>
@@ -415,7 +435,7 @@ export function Check() {
                           ))}
                         </ul>
                         <div className="flex gap-1.5">
-                          <button className="btn btn-primary btn-sm flex-1 justify-center" disabled={!isKey} onClick={() => void send(result.alternative.order, "Safer order")}>
+                          <button className="btn btn-primary btn-sm flex-1 justify-center" disabled={!isKey || blocked} onClick={() => void send(result.alternative.order, "Safer order")}>
                             Place it
                           </button>
                           <button className="btn btn-sm" title="Load it into the form" onClick={() => set({ ...result.alternative.order, limit_price: result.alternative.order.limit_price ?? order.limit_price })}>
@@ -434,7 +454,7 @@ export function Check() {
                         <p className="mb-2 text-[0.8rem]">
                           {result.hedge.order.side === "sell" ? "Sell" : "Buy"} {result.hedge.order.size} {result.hedge.order.product_symbol}: net delta {result.hedge.net_delta_before_btc} → {result.hedge.net_delta_after_btc} BTC
                         </p>
-                        <button className="btn btn-primary btn-sm w-full justify-center" disabled={!isKey} onClick={() => void send(result.hedge.order, "Hedge")}>
+                        <button className="btn btn-primary btn-sm w-full justify-center" disabled={!isKey || blocked} onClick={() => void send(result.hedge.order, "Hedge")}>
                           Hedge now
                         </button>
                       </>
@@ -455,7 +475,7 @@ export function Check() {
                   </div>
                 ) : null}
                 {result.what_if ? (
-                  <p className="faint mt-2 text-[0.72rem]">The decision above is for your what-if. Send acts on the key's real, live state, which the gate checks again.</p>
+                  <p className="faint mt-2 text-[0.72rem]">The decision above is for your what-if, so nothing can be sent from it. Press "Back to the live state" to check and send against the key's real position.</p>
                 ) : null}
               </Step>
             </>

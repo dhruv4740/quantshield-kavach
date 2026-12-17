@@ -12,12 +12,12 @@ import { Kpi } from "./bits";
 
 type Assumptions = { traders: number; incidentPct: number; quitPct: number; feesInr: number };
 
-function Field({ label, hint, value, onChange, suffix }: { label: string; hint: string; value: number; onChange: (v: number) => void; suffix?: string }) {
+function Field({ label, hint, value, onChange, suffix, max }: { label: string; hint: string; value: number; onChange: (v: number) => void; suffix?: string; max?: number }) {
   return (
     <div>
       <label className="label">{label}</label>
       <div className="flex items-center gap-2">
-        <input className="field" inputMode="decimal" value={value} onChange={(e) => onChange(Number(e.target.value.replace(/[^\d.]/g, "")) || 0)} />
+        <input className="field" inputMode="decimal" value={value} onChange={(e) => onChange(Math.min(max ?? Infinity, Number(e.target.value.replace(/[^\d.]/g, "")) || 0))} />
         {suffix ? <span className="faint text-sm">{suffix}</span> : null}
       </div>
       <p className="faint mt-1 text-[0.7rem]">{hint}</p>
@@ -46,7 +46,8 @@ export function Impact() {
   const avoidedPerIncident = bt ? bt.loss_without_inr - bt.loss_with_inr : null;
   const lossesAvoided = avoidedPerIncident === null ? null : incidents * avoidedPerIncident;
   const keptPerMonth = bt && bt.liquidated_without && !bt.liquidated_with ? (incidents * a.quitPct) / 100 : bt ? 0 : null;
-  const feesKept = keptPerMonth === null ? null : keptPerMonth * 12 * a.feesInr * 12;
+  // year one: a new cohort is kept each month and pays fees from that month on (12 + 11 + … + 1 = 78 trader-months)
+  const feesKept = keptPerMonth === null ? null : keptPerMonth * 78 * a.feesInr;
 
   return (
     <>
@@ -68,7 +69,7 @@ export function Impact() {
         ))}
       </div>
 
-      <Card icon="gauge" title="Measured by this prototype, live" subtitle="Counted by the gate on this server since it started; refused exposure is priced at Delta's live marks." bodyClassName="p-4">
+      <Card icon="gauge" title="Measured by this prototype, live" subtitle="Counts are since this server started. Refused exposure covers recent refusals, priced at Delta's current marks: it is order size, not money saved." bodyClassName="p-4">
         {!live ? (
           <p className="muted text-sm">Loading…</p>
         ) : (
@@ -76,7 +77,7 @@ export function Impact() {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Kpi icon="layers" label="Orders checked" value={live.checked.toLocaleString("en-IN")} foot={`${live.allowed.toLocaleString("en-IN")} allowed · ${live.held} held`} />
               <Kpi icon="ban" label="Refused by KAVACH" value={live.blocked.toLocaleString("en-IN")} foot={live.checked ? `${((live.blocked / live.checked) * 100).toFixed(1)}% of checked` : "none yet"} tone="critical" />
-              <Kpi icon="wallet" label="Exposure refused" value={usd(live.blocked_notional_usd, { compact: true })} foot={rupees(live.blocked_notional_inr)} tone="warning" />
+              <Kpi icon="wallet" label="Recent exposure refused" value={usd(live.blocked_notional_usd, { compact: true })} foot={rupees(live.blocked_notional_inr)} tone="warning" />
               <Kpi icon="timer" label="Cost per order" value={`${ms(state.metrics?.kavach_overhead_us?.p99)} ms`} foot="KAVACH p99 per decision" tone="good" />
             </div>
             {reasons.length ? (
@@ -90,11 +91,11 @@ export function Impact() {
               </div>
             ) : (
               <p className="faint mt-3 text-sm">
-                Nothing refused yet. Try a mistake in{" "}
+                Nothing refused yet. Previews in{" "}
                 <a className="underline" href="#/app/check">
                   Check an order
                 </a>{" "}
-                or start the sample desk.
+                are not counted; start the sample desk to record real refusals.
               </p>
             )}
           </>
@@ -133,8 +134,8 @@ export function Impact() {
         <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Traders running bots" hint="assumption: API and bot traders on Delta India" value={a.traders} onChange={(v) => setA({ ...a, traders: v })} />
-            <Field label="Bot incidents a month" hint="assumption: share of them hit by a runaway bot" value={a.incidentPct} onChange={(v) => setA({ ...a, incidentPct: v })} suffix="%" />
-            <Field label="Leave after a blow-up" hint="assumption: share who stop trading after losing the account" value={a.quitPct} onChange={(v) => setA({ ...a, quitPct: v })} suffix="%" />
+            <Field label="Bot incidents a month" hint="assumption: share of them hit by a runaway bot" value={a.incidentPct} onChange={(v) => setA({ ...a, incidentPct: v })} suffix="%" max={100} />
+            <Field label="Leave after a blow-up" hint="assumption: share who stop trading after losing the account" value={a.quitPct} onChange={(v) => setA({ ...a, quitPct: v })} suffix="%" max={100} />
             <Field label="Fees a trader pays a month" hint="assumption: trading fees per active trader" value={a.feesInr} onChange={(v) => setA({ ...a, feesInr: v })} suffix="Rs" />
           </div>
           {!bt ? (
@@ -143,9 +144,9 @@ export function Impact() {
             <div className="grid gap-2.5">
               {[
                 { label: "Incidents a month", value: incidents.toLocaleString("en-IN", { maximumFractionDigits: 0 }), how: `${inr(a.traders)} traders × ${a.incidentPct}%` },
-                { label: "Trader losses avoided a month", value: lossesAvoided === null ? "–" : rupees(lossesAvoided), how: `incidents × ${rupees(avoidedPerIncident ?? 0)} avoided each (backtest)` },
+                { label: "Trader losses avoided a month, if each incident were like the replay", value: lossesAvoided === null ? "–" : rupees(lossesAvoided), how: `incidents × ${rupees(avoidedPerIncident ?? 0)} avoided each (backtest)` },
                 { label: "Traders kept a month", value: keptPerMonth === null ? "–" : keptPerMonth.toLocaleString("en-IN", { maximumFractionDigits: 0 }), how: bt.liquidated_without && !bt.liquidated_with ? `incidents × ${a.quitPct}% who would have left after the liquidation KAVACH prevented` : "the backtest's bot was not liquidated without KAVACH" },
-                { label: "Fees those traders pay in a year", value: feesKept === null ? "–" : rupees(feesKept), how: `kept a month × 12 months × ${rupees(a.feesInr)} × 12 months of trading` },
+                { label: "Fees from kept traders in year one", value: feesKept === null ? "–" : rupees(feesKept), how: `a new group kept each month, paying ${rupees(a.feesInr)} a month from then on, no later churn: kept a month × 78 trader-months × ${rupees(a.feesInr)}` },
               ].map((row) => (
                 <div key={row.label} className="flex items-start justify-between gap-4 rounded-xl border border-[var(--line)] bg-[rgba(11,18,34,0.6)] px-3 py-2.5">
                   <div>
@@ -155,7 +156,7 @@ export function Impact() {
                   <div className="text-xl font-extrabold tabular-nums">{row.value}</div>
                 </div>
               ))}
-              <p className="faint text-[0.72rem]">A projection, not a forecast: it scales one measured incident by your assumptions.</p>
+              <p className="faint text-[0.72rem]">A projection, not a forecast or measured revenue: it scales one replayed incident by your assumptions.</p>
             </div>
           )}
         </div>

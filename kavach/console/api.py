@@ -305,15 +305,18 @@ def create_console_router() -> APIRouter:
                 if info["mode"] != NORMAL:
                     ladder.resume(key)
                     resumed.append(key)
+        # Drift calibration takes about 17 minutes at alpha 0.001 (1,000 scores), so a reset between judges keeps it
+        # unless the owner asks for a fresh start with {"recalibrate": true}.
         watcher = getattr(state, "watcher", None)
-        if watcher is not None:
+        recalibrate = watcher is not None and body.get("recalibrate") is True
+        if recalibrate:
             watcher.reset_drift()
         return {
             "desk_stopped": desk_stopped,
             "replay_stopped": replay_stopped,
             "orders_cancelled": cancel.status_code == 200,
             "keys_back_to_normal": resumed,
-            "drift_reset": watcher is not None,
+            "drift_reset": recalibrate,
         }
 
     return router
