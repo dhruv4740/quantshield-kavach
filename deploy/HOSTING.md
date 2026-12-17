@@ -31,7 +31,7 @@ uv sync --project forecast_worker
 uv run --project forecast_worker python forecast_worker/toto_worker.py --check
 ```
 
-`--check` prints the load time and the time per forecast. Set `FORECASTER_TIMEOUT_SECONDS` in `.env` to at least 3x the forecast time (default now 30). After a restart, `/kavach/watch` should show `"forecaster": "toto..."`; if it falls back to EWMA, the server retries every `FORECASTER_RETRY_SECONDS` (60). Look for "forecaster" lines in `data/logs/server.log`.
+`--check` prints the load time and the time per forecast. Set `FORECASTER_TIMEOUT_SECONDS` in `.env` to at least 3x the forecast time (default now 30). After a restart, `/kavach/watch` should show `"forecaster": "toto..."`; if it falls back to EWMA, the server tries a fresh worker every minute. Look for "forecaster" lines in `data/logs/server.log`.
 
 ## 4. Owner PIN
 
