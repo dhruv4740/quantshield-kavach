@@ -137,9 +137,9 @@ export function Check() {
 
   const presets: { label: string; icon: string; run: () => void }[] = [
     { label: "Normal order", icon: "check", run: () => { setWhatIf({ position: "", move: 0, dayLoss: "" }); set({ size: 1, side: "buy", order_type: "limit_order" }); at(0.999); } },
-    { label: "Fat finger", icon: "alert", run: () => { set({ size: 5000, side: adding() }); at(adding() === "buy" ? 0.98 : 1.02); } },
+    { label: "Fat finger", icon: "alert", run: () => { set({ size: 10 * (selectedKey?.lane?.max_size ?? 10), side: adding() }); at(adding() === "buy" ? 0.98 : 1.02); } },
     { label: "Price typo", icon: "trendUp", run: () => { set({ size: 1, side: adding() }); at(adding() === "buy" ? 1.03 : 0.97); } },
-    { label: "Near the cap", icon: "gauge", run: () => { setWhatIf((w) => ({ ...w, position: "900" })); set({ size: 200, side: "buy" }); at(0.999); } },
+    { label: "Near the cap", icon: "gauge", run: () => { setWhatIf((w) => ({ ...w, position: "995" })); set({ size: 10, side: "buy" }); at(0.999); } },
     { label: "Crash: BTC −10%", icon: "trendDown", run: () => { setWhatIf({ position: "500", move: -10, dayLoss: "" }); set({ size: 1, side: "buy" }); at(0.9); } },
   ];
 

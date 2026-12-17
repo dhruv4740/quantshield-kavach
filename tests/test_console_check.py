@@ -97,9 +97,9 @@ async def test_the_check_explains_refuses_and_suggests(tmp_path):
             assert alt["kind"] == "resize" and alt["order"]["limit_price"] == "46900.5"  # the best ask, not the edge
             assert "best ask" in alt["changes"][0]
 
-            fat = await check(client, size=5000, limit_price="40000")
+            fat = await check(client, size=100, limit_price="40000")
             assert "SIZE_ABOVE_LANE" in fat["reasons"]
-            assert fat["alternative"]["order"]["size"] <= 500  # resized to fit the lane and the delta cap
+            assert fat["alternative"]["order"]["size"] == 10
             again = await check(
                 client, **{k: v for k, v in fat["alternative"]["order"].items() if k != "time_in_force"}
             )
@@ -122,18 +122,18 @@ async def test_what_ifs_change_the_answer_and_bring_a_hedge(tmp_path):
     app = paper_app(tmp_path)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://kavach") as client:
-            big = {"positions": {"BTCUSD": 900}}  # 0.9 BTC: 90% of the fleet's 1 BTC cap
-            report = await check(client, size=200, what_if=big)
-            assert report["reasons"] == ["DELTA_ABOVE_LANE"] and report["position"]["net_delta_btc"] == 0.9
-            assert report["alternative"]["order"]["size"] == 100  # the most that keeps net delta inside the cap
+            big = {"positions": {"BTCUSD": 995}}  # 0.995 BTC: 99.5% of the fleet's 1 BTC cap
+            report = await check(client, size=10, what_if=big)
+            assert report["reasons"] == ["DELTA_ABOVE_LANE"] and report["position"]["net_delta_btc"] == 0.995
+            assert report["alternative"]["order"]["size"] == 5  # the most that keeps net delta inside the cap
             hedge = report["hedge"]
             assert hedge["order"] == {
                 "product_symbol": "BTCUSD",
                 "side": "sell",
-                "size": 500,
+                "size": 10,
                 "order_type": "market_order",
             }
-            assert hedge["net_delta_after_btc"] == pytest.approx(0.4)
+            assert hedge["net_delta_after_btc"] == pytest.approx(0.985)
 
             losing = await check(client, what_if={"positions": {"BTCUSD": 100}, "day_loss_inr": 60_000})
             assert losing["reasons"] == ["DAY_LOSS_CAP"]
@@ -182,13 +182,13 @@ async def test_impact_counts_what_the_gate_refused(tmp_path):
     app = paper_app(tmp_path)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://kavach") as client:
-            fat = order(size=5000, limit_price="40000")
+            fat = order(size=100, limit_price="40000")
             assert (await client.post("/kavach/console/order", json=fat, headers=ADMIN)).json()["status"] == 403
             impact = (await client.get("/kavach/console/impact", headers=ADMIN)).json()
             live = impact["live"]
             assert live["blocked"] == 1 and "SIZE_ABOVE_LANE" in live["blocked_by_reason"]
             assert live["checked"] >= 1  # the ladder's own cancel-all after the refusal is counted too
-            assert live["blocked_notional_usd"] == pytest.approx(5000 * 0.001 * MARK)
+            assert live["blocked_notional_usd"] == pytest.approx(100 * 0.001 * MARK)
             assert impact["backtest"] is None  # no crash replay has run on this server yet
 
 

@@ -83,7 +83,7 @@ async def test_console_on_a_dry_run_server(tmp_path):
             assert allowed["status"] == 200 and allowed["response"]["result"]["state"] == "open"
             cancel = {"principal": "fleet", "id": allowed["response"]["result"]["id"]}
             assert (await client.post("/kavach/console/cancel", json=cancel, headers=ADMIN)).json()["status"] == 200
-            fat = (await client.post("/kavach/console/order", json=ticket | {"size": 5000}, headers=ADMIN)).json()
+            fat = (await client.post("/kavach/console/order", json=ticket | {"size": 100}, headers=ADMIN)).json()
             assert fat["status"] == 403 and "SIZE_ABOVE_LANE" in fat["response"]["error"]["reasons"]
 
             unknown = await client.post("/kavach/console/order", json=ticket | {"principal": "nobody"}, headers=ADMIN)
@@ -96,7 +96,7 @@ async def test_console_on_a_dry_run_server(tmp_path):
             assert bad.status_code == 400
             decisions = (await client.get("/kavach/decisions", headers=ADMIN)).json()
             places = [(d["decision"], d["size"]) for d in decisions if d["action"] == "PlaceOrder"]
-            assert ("allow", 1) in places and ("deny", 5000) in places  # the ticket went through the gate
+            assert ("allow", 1) in places and ("deny", 100) in places  # the ticket went through the gate
 
 
 @respx.mock

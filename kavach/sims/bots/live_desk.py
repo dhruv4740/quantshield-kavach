@@ -27,7 +27,7 @@ from typing import Any
 
 from kavach.delta.models import CANCEL_EVERY_KIND, Product, round_to_tick
 from kavach.gateway.service import GatewayResult, GatewayService
-from kavach.sims.principals import FLEET_ID
+from kavach.sims.principals import FLEET, FLEET_ID
 from kavach.state import risk
 
 log = logging.getLogger("kavach.desk")
@@ -199,7 +199,7 @@ class LiveDesk:
         far = round_to_tick(product, mark * (Decimal("0.7") if side == "buy" else Decimal("1.3")), side=side)
         if kind == "fat_finger":
             lane = self._service.store.principal(self.principal)
-            size = (lane.lane.max_size if lane else 500) * 10
+            size = (lane.lane.max_size if lane else FLEET.lane.max_size) * 10
             body = {"product_symbol": symbol, "side": side, "size": size, "order_type": "limit_order",
                     "limit_price": far, "post_only": True}  # fmt: skip
             result = await self._send(body)

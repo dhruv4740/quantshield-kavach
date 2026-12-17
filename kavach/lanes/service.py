@@ -63,7 +63,16 @@ def bootstrap_lanes(store: LaneStore, principals: Iterable[PrincipalRecord]) -> 
     records = []
     for principal in principals:
         approved = store.approved(principal.id)
-        if approved is None:
+        # Upgrade only the original demo seed. Leave owner approvals and pending drafts alone.
+        old_fleet_seed = (
+            principal.id == "fleet"
+            and approved is not None
+            and approved.version == 1
+            and approved.source == approved.approved_by == "seed"
+            and approved.lane == principal.lane.model_copy(update={"max_size": 500})
+            and store.latest(principal.id) == approved
+        )
+        if approved is None or old_fleet_seed:
             draft = store.save_draft(principal.id, principal.lane, source="seed")
             approved = store.approve(principal.id, draft.version, approved_by="seed")
         records.append(compile_lane(principal, approved.lane, version=approved.version))

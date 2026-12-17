@@ -2,7 +2,7 @@
 
     uv run python -m kavach.sims.bots.test_bot [--base-url http://127.0.0.1:8080]
 
-It trades as the ``fleet`` principal (lane: BTC and ETH perpetuals, at most 500 contracts, at most 10x). The in-lane
+It trades as the ``fleet`` principal (lane: BTC and ETH perpetuals, at most 10 contracts, at most 10x). The in-lane
 order is a 1-contract post-only buy 30% below the mark price, so on testnet it rests on the book without filling; it is
 cancelled at the end. Riya's close-all shows the 2FA hold. Tokens come from KAVACH_CLIENT_KEYS in .env.
 """
@@ -61,7 +61,7 @@ async def run(client: httpx.AsyncClient, tokens: Mapping[str, str]) -> list[Outc
     }
     plan = [
         ("in lane: post-only buy 1 BTCUSD 30% below mark", "POST", "/v2/orders", fleet, far_buy),
-        ("out of lane: 600 contracts (lane max 500)", "POST", "/v2/orders", fleet, {**far_buy, "size": 600}),
+        ("out of lane: 100 contracts (lane max 10)", "POST", "/v2/orders", fleet, {**far_buy, "size": 100}),
         (
             f"out of lane: {option.symbol} (options not in lane)",
             "POST",

@@ -53,6 +53,7 @@ export function OrderTicket() {
   const venue = VENUES[state.venue ?? ""];
   // The presets make a mistake that adds risk: an order that shrinks the key's position or net delta passes every
   // lane limit by design (an exit is never blocked), so a "typo" on that side would rightly go through.
+  const fatSize = 10 * (apiKeys.find((k) => k.id === principal)?.lane?.max_size ?? 10);
   const addingSide = (): "buy" | "sell" => {
     const s = state.keyState[principal] ?? {};
     const position = Number(s.positions?.[symbol]?.size ?? 0);
@@ -209,12 +210,12 @@ export function OrderTicket() {
                 onClick={() => {
                   const adding = addingSide();
                   setSide(adding);
-                  setSize("5000");
+                  setSize(String(fatSize));
                   setOrderType("limit_order");
                   if (quote) at(adding === "buy" ? 0.7 : 1.3);
                 }}
               >
-                Fat finger: 5,000
+                Fat finger: {fatSize.toLocaleString("en-IN")}
               </button>
               <button
                 className="btn btn-sm"
