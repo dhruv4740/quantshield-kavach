@@ -1,0 +1,16 @@
+# Backup KAVACH instance on a Linux VM (systemd). Copy to /etc/systemd/system/kavach.service,
+# set User and WorkingDirectory, then: sudo systemctl daemon-reload && sudo systemctl enable --now kavach
+[Unit]
+Description=KAVACH backup instance
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+User=kavach
+WorkingDirectory=/opt/kavach
+ExecStart=/usr/local/bin/uv run python -m kavach.tools.serve --tunnel tailscale --skip-build
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
