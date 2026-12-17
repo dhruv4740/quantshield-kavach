@@ -14,6 +14,8 @@ orders that get real order IDs (test funds).
 Team QuantShield: Deven Mahajan (lead), Shubham Chavan, Akshat Kumar, Dhruv Kothari. Delta Exchange × Techfest, IIT
 Bombay: the Algo Trading Innovation Challenge (APIs and Algo Marketplace).
 
+![Check an order: a fat-finger order refused, with the safer order ready to send](images/check-an-order.png)
+
 On the default **fleet** key, **Fat finger** requests 100 BTCUSD contracts. KAVACH refuses the order and offers
 10 contracts instead, about $46 in margin at a BTC price of $46,000 and 10× leverage.
 
